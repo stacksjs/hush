@@ -462,4 +462,50 @@ describe('HushController', () => {
     expect(c.snapshot().stats.manualToggles).toBe(1)
     await c.stop()
   })
+
+  it('reports exact missing shortcut names and auto-recovers on popover focus', async () => {
+    bridge.whenCalled('focus', 'listShortcutsResult', () => ({ canList: true, shortcuts: ['Hush Focus On'] }))
+    const c = new HushController()
+    await c.start()
+    await c.updatePreferences({ activationDelayMs: 0 })
+    expect(c.snapshot().shortcutsReady).toBe(false)
+    expect(c.snapshot().missingShortcuts).toEqual(['Hush Focus Off'])
+
+    emitShare(SHARING)
+    await settle()
+    expect(c.snapshot().engaged).toBe(false)
+
+    // User creates the missing shortcut and opens Hush again.
+    bridge.whenCalled('focus', 'listShortcutsResult', () => ({ canList: true, shortcuts: ['Hush Focus On', 'Hush Focus Off'] }))
+    await c.refreshNativeState()
+    expect(c.snapshot().shortcutsReady).toBe(true)
+    expect(c.snapshot().missingShortcuts).toEqual([])
+    expect(c.snapshot().engaged).toBe(true)
+    await c.stop()
+  })
+
+  it('does not mutate in-memory preferences when persistence fails', async () => {
+    const c = new HushController()
+    await c.start()
+    bridge.whenCalled('fs', 'writeFile', () => { throw new Error('disk full') })
+    await expect(c.updatePreferences({ keepEnabledAfterSharing: true })).rejects.toThrow('could not save preferences')
+    expect(c.snapshot().prefs.keepEnabledAfterSharing).toBe(false)
+    await c.stop()
+  })
+
+  it('resets statistics and persists the cleared document', async () => {
+    const c = new HushController()
+    await c.start()
+    await c.toggleFocus(true)
+    await c.toggleFocus(false)
+    expect(c.snapshot().stats.sessions).toBe(1)
+
+    await c.resetStatistics()
+    expect(c.snapshot().stats.sessions).toBe(0)
+    expect(c.snapshot().stats.totalActiveSeconds).toBe(0)
+    const saved = files.get('/Users/test/Library/Application Support/Hush/statistics.json')
+    expect(saved).toBeDefined()
+    expect(JSON.parse(saved!).sessions).toBe(0)
+    await c.stop()
+  })
 })

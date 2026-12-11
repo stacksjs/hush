@@ -2,7 +2,7 @@ import type { PolicyState, Preferences, ShareState, Statistics } from '../core/t
 import { backgroundDelay, focus, nativeAutoLaunch, notifications, permissions, screenSharing, watchScreenSharing } from '@stacksjs/desktop/browser'
 import { describe, evaluate, toggleManually } from '../core/policy'
 import { DEFAULT_PREFERENCES, normalizePreferences, parsePreferences, serializePreferences } from '../core/preferences'
-import { emptyStatistics, parseStatistics, recordActivation, recordDeactivation, serializeStatistics } from '../core/statistics'
+import { emptyStatistics, parseStatistics, recordActivation, recordDeactivation, resetStatistics, serializeStatistics } from '../core/statistics'
 import { initialPolicyState } from '../core/types'
 import { readDocument, writeDocument } from './storage'
 
@@ -34,6 +34,8 @@ export interface HushState {
    * saying nothing, so `unknown` shows no prompt.
    */
   shortcutsReady: boolean | 'unknown'
+  /** Exact shortcut names still missing when enumeration is available. */
+  missingShortcuts: string[]
   /**
    * Screen Recording permission, which macOS requires before it will report
    * window titles. Without it the conference and recording signals cannot
@@ -58,6 +60,7 @@ export class HushController {
   private sharingReadable = false
   private policy: PolicyState = initialPolicyState()
   private shortcutsReady: boolean | 'unknown' = 'unknown'
+  private missingShortcuts: string[] = []
   private focusStatusReadable = false
   private systemFocus: boolean | null = null
   private screenRecording: PermissionStatus = 'undetermined'
@@ -169,6 +172,7 @@ export class HushController {
       transitionPending: this.policy.pending !== null,
       status: this.transitionError || (this.sharingReadable ? describe(this.share.sharing, this.share.sources, this.policy.engaged) : 'Checking sharing status…'),
       shortcutsReady: this.shortcutsReady,
+      missingShortcuts: [...this.missingShortcuts],
       screenRecording: this.screenRecording,
       accessibility: this.accessibility,
     }
@@ -186,19 +190,31 @@ export class HushController {
     const shortcutsChanged = next.focusOnShortcut !== this.prefs.focusOnShortcut
       || next.focusOffShortcut !== this.prefs.focusOffShortcut
 
-    this.prefs = next
     if (!await writeDocument(PREFERENCES_FILE, serializePreferences(next)))
       throw new Error('Hush could not save preferences. Check access to Application Support.')
 
+    this.prefs = next
+
     if (launchChanged) await this.syncLaunchAtLogin()
     if (shortcutsChanged) await this.checkShortcuts()
-    if (intervalChanged) await screenSharing.watch(next.detectionIntervalMs)
+    if (intervalChanged && this.started) await screenSharing.watch(next.detectionIntervalMs)
 
     // A preference change can make the current signal actionable — turning
     // automatic activation on mid-share, for instance — so re-run the policy
     // rather than waiting for the next poll.
     await this.applyPolicy()
     this.emit()
+  }
+
+  /** Reset accumulated quiet-time statistics while keeping install metadata. */
+  resetStatistics(): Promise<void> {
+    return this.enqueue(async () => {
+      const next = resetStatistics(this.stats, Date.now())
+      if (!await writeDocument(STATISTICS_FILE, serializeStatistics(next)))
+        throw new Error('Hush could not reset statistics. Check access to Application Support.')
+      this.stats = next
+      this.emit()
+    })
   }
 
   /** Toggle Focus from the menu. Immediate, and takes ownership either way. */
@@ -228,10 +244,16 @@ export class HushController {
 
   private async checkShortcuts(): Promise<boolean | 'unknown'> {
     const result = await focus.listShortcutsResult()
-    this.shortcutsReady = result.canList
-      ? result.shortcuts.includes(this.prefs.focusOnShortcut)
-      && result.shortcuts.includes(this.prefs.focusOffShortcut)
-      : 'unknown'
+    if (!result.canList) {
+      this.shortcutsReady = 'unknown'
+      this.missingShortcuts = []
+      return this.shortcutsReady
+    }
+    const missing: string[] = []
+    if (!result.shortcuts.includes(this.prefs.focusOnShortcut)) missing.push(this.prefs.focusOnShortcut)
+    if (!result.shortcuts.includes(this.prefs.focusOffShortcut)) missing.push(this.prefs.focusOffShortcut)
+    this.missingShortcuts = missing
+    this.shortcutsReady = missing.length === 0
     return this.shortcutsReady
   }
 
@@ -264,6 +286,8 @@ export class HushController {
       this.prefs.launchAtLogin = login
       this.screenRecording = recording
       this.accessibility = accessibility
+      const wasMissingShortcuts = this.shortcutsReady === false
+      if (wasMissingShortcuts) await this.checkShortcuts()
       await this.refreshFocusStatus()
       if (this.systemFocus === false && this.policy.engaged) {
         // The user or another automation turned Focus off outside Hush.
@@ -272,6 +296,9 @@ export class HushController {
         this.policy = initialPolicyState()
         this.stats = recordDeactivation(this.stats, Date.now(), false)
         await writeDocument(STATISTICS_FILE, serializeStatistics(this.stats))
+      }
+      else if (wasMissingShortcuts && this.shortcutsReady === true) {
+        await this.applyPolicy()
       }
       this.emit()
     })
@@ -381,6 +408,10 @@ export class HushController {
       // A failed run is direct evidence the shortcut is not usable, which is
       // worth more than an enumeration we may not be allowed to perform.
       this.shortcutsReady = false
+      const failedShortcut = enabling ? this.prefs.focusOnShortcut : this.prefs.focusOffShortcut
+      if (!this.missingShortcuts.includes(failedShortcut)) {
+        this.missingShortcuts = [...this.missingShortcuts, failedShortcut]
+      }
       await this.notify(
         'Hush could not change Focus',
         result.error || 'Check that the Focus shortcuts still exist in Shortcuts.',

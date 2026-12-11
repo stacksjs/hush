@@ -65,7 +65,9 @@ export function recordActivation(stats: Statistics, now: number, manual: boolean
  */
 export function recordDeactivation(stats: Statistics, now: number, manual: boolean): Statistics {
   const startedAt = stats.lastActivatedAt
-  const elapsed = startedAt !== null && now > startedAt ? Math.round((now - startedAt) / 1000) : 0
+  const hasOpenSession = startedAt !== null
+    && (stats.lastDeactivatedAt === null || startedAt > stats.lastDeactivatedAt)
+  const elapsed = hasOpenSession && now > startedAt ? Math.round((now - startedAt) / 1000) : 0
 
   return {
     ...stats,
@@ -75,17 +77,33 @@ export function recordDeactivation(stats: Statistics, now: number, manual: boole
   }
 }
 
+/** Clear accumulated session counters while preserving the original install date. */
+export function resetStatistics(stats: Statistics, now: number): Statistics {
+  return {
+    ...emptyStatistics(now),
+    installedAt: stats.installedAt > 0 ? stats.installedAt : now,
+  }
+}
+
+/** Elapsed seconds in the currently active Focus session, or 0 when idle. */
+export function activeSessionSeconds(stats: Statistics, engaged: boolean, now: number): number {
+  if (!engaged || stats.lastActivatedAt === null || now <= stats.lastActivatedAt) return 0
+  return Math.floor((now - stats.lastActivatedAt) / 1000)
+}
+
 /** Mean session length in seconds, or 0 before the first session completes. */
 export function averageSessionSeconds(stats: Statistics): number {
   return stats.sessions > 0 ? Math.round(stats.totalActiveSeconds / stats.sessions) : 0
 }
 
-/** `"2h 15m"`, `"15m"`, `"45s"` — compact enough for a menubar popover. */
+/** `"1d 2h"`, `"2h 15m"`, `"15m"`, `"45s"` — compact enough for a menubar popover. */
 export function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return '0s'
   const total = Math.round(seconds)
-  const hours = Math.floor(total / 3600)
+  const days = Math.floor(total / 86_400)
+  const hours = Math.floor((total % 86_400) / 3600)
   const minutes = Math.floor((total % 3600) / 60)
+  if (days > 0) return hours > 0 ? `${days}d ${hours}h` : `${days}d`
   if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
   if (minutes > 0) return `${minutes}m`
   return `${total}s`

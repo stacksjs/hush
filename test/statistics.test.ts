@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import {
+  activeSessionSeconds,
   averageSessionSeconds,
   emptyStatistics,
   formatDuration,
@@ -7,6 +8,7 @@ import {
   parseStatistics,
   recordActivation,
   recordDeactivation,
+  resetStatistics,
   serializeStatistics,
 } from '../src/core/statistics'
 
@@ -49,6 +51,25 @@ describe('recording', () => {
     const s = recordDeactivation(emptyStatistics(T0), T0 + 1000, false)
     expect(s.totalActiveSeconds).toBe(0)
     expect(s.lastDeactivatedAt).toBe(T0 + 1000)
+  })
+
+  it('does not double-count elapsed time on repeated deactivations', () => {
+    let s = recordActivation(emptyStatistics(T0), T0, false)
+    s = recordDeactivation(s, T0 + 30_000, false)
+    s = recordDeactivation(s, T0 + 90_000, false)
+    expect(s.totalActiveSeconds).toBe(30)
+  })
+
+  it('resets counters while preserving the install timestamp', () => {
+    let s = recordActivation(emptyStatistics(T0), T0, true)
+    s = recordDeactivation(s, T0 + 45_000, true)
+    const cleared = resetStatistics(s, T0 + 120_000)
+    expect(cleared.sessions).toBe(0)
+    expect(cleared.manualToggles).toBe(0)
+    expect(cleared.totalActiveSeconds).toBe(0)
+    expect(cleared.lastActivatedAt).toBeNull()
+    expect(cleared.lastDeactivatedAt).toBeNull()
+    expect(cleared.installedAt).toBe(T0)
   })
 
   it('treats statistics as immutable', () => {
@@ -98,12 +119,21 @@ describe('derived values', () => {
     expect(averageSessionSeconds(emptyStatistics(T0))).toBe(0)
   })
 
+  it('computes live elapsed seconds only while engaged', () => {
+    const active = recordActivation(emptyStatistics(T0), T0, false)
+    expect(activeSessionSeconds(active, true, T0 + 12_500)).toBe(12)
+    expect(activeSessionSeconds(active, false, T0 + 12_500)).toBe(0)
+    expect(activeSessionSeconds(active, true, T0 - 1000)).toBe(0)
+  })
+
   it('formats durations compactly', () => {
     expect(formatDuration(0)).toBe('0s')
     expect(formatDuration(45)).toBe('45s')
     expect(formatDuration(60)).toBe('1m')
     expect(formatDuration(3600)).toBe('1h')
     expect(formatDuration(8100)).toBe('2h 15m')
+    expect(formatDuration(86_400)).toBe('1d')
+    expect(formatDuration(93_600)).toBe('1d 2h')
     expect(formatDuration(-10)).toBe('0s')
     expect(formatDuration(Number.NaN)).toBe('0s')
   })
