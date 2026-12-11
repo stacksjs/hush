@@ -1,7 +1,7 @@
 {
   "dependencies": {
     "bun.com": "^1.4.3",
-    "github.com/create-dmg/create-dmg": "^1.2.2"
+    "github.com/create-dmg/create-dmg": "1.2.3"
   },
   "native": {
     "environment": "production",

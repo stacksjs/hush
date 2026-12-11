@@ -6,9 +6,13 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   native:
-    uses: pantry-pm/pantry/.github/workflows/native-check.yml@v0.11.133
+    uses: pantry-pm/pantry/.github/workflows/native-check.yml@v0.11.234
