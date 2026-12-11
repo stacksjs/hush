@@ -98,10 +98,13 @@ function boot(overrides: Record<string, (...args: any[]) => unknown> = {}): Harn
 
   // Execute every compiled component and app bundle with this window's DOM
   // APIs, so shared controls hydrate with their actual shipped runtime.
-  const bundles = [...html.matchAll(/<script\b([^>]*\bdata-stx-scoped\b[^>]*)>([\s\S]*?)<\/script>/g)]
-  if (!bundles.length) throw new Error('No client bundle in the built document')
-  for (const [, attrs, bundle] of bundles) {
-    if (attrs.includes('src=')) throw new Error('Native app contains an external client script')
+  // Query parsed DOM script elements rather than regex-matching raw HTML so
+  // inline runtime strings mentioning `<script>` tags are never misparsed.
+  const scripts = [...document.querySelectorAll('script[data-stx-scoped]')]
+  if (!scripts.length) throw new Error('No client bundle in the built document')
+  for (const script of scripts) {
+    if (script.hasAttribute('src')) throw new Error('Native app contains an external client script')
+    const bundle = script.textContent ?? ''
     if (/^\s*import\s/m.test(bundle)) throw new Error('Client bundle contains an unresolved import')
     // Each app window has its own module registry, as it does in WebKit.
     // eslint-disable-next-line no-new-func

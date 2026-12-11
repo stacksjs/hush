@@ -306,7 +306,9 @@ try {
   const nativeStderr = join(work, 'native-stderr.log')
   writeFileSync(nativeStdout, '')
   writeFileSync(nativeStderr, '')
-  writeFileSync(input, html.replace('</body>', `${assertions}</body>`))
+  const closingBody = html.lastIndexOf('</body>')
+  if (closingBody === -1) throw new Error('The built document is missing a closing </body> tag.')
+  writeFileSync(input, `${html.slice(0, closingBody)}${assertions}${html.slice(closingBody)}`)
   const started = performance.now()
   const nativeArgs = ['--html-file', input, ...(process.argv.includes('--verbose') ? ['--log-level', 'debug'] : [])]
   const args = launchServices
