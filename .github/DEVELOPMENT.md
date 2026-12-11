@@ -1,96 +1,47 @@
 # Hush Development Guide
 
-This document outlines the development process and CI/CD setup for the Hush application.
+Hush is a Buddy-managed macOS menu-bar application built with **STX**, **TypeScript**, and **Craft**. Application source lives in this repository; native platform APIs and runtime packaging live in Craft (`~/Code/Tools/craft`), `@stacksjs/desktop` / `@stacksjs/stx` (`~/Code/Libraries/stx`), Buddy (`~/Code/stacks`), and Pantry (`~/Code/pantry`).
 
-## Development Workflow
+## Requirements
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Run tests locally
-5. Submit a pull request
+- macOS 13.0 or later
+- Bun 1.3+ and Pantry
+- macOS Command Line Tools (SDK + `codesign`, `iconutil`, `sips`)
 
-## Continuous Integration
-
-We use GitHub Actions for continuous integration. When you submit a pull request or push to the main branch, the following checks are automatically run:
-
-### Tests
-
-The CI workflow automatically runs the Swift Package Manager tests for the HushLib library, which contains the core functionality of the app.
-
-To run tests locally:
+## Local Workflow
 
 ```sh
-swift test
+bun install --frozen-lockfile
+bun run dev       # provisions the pinned Craft runtime and launches Hush
+bun run build     # builds dist/Hush.app
+bun run package   # builds dist/Hush.app and dist/Hush-<version>.dmg
 ```
 
-### Linting
+## Verification & Quality
 
-The CI workflow uses SwiftLint to check code style and identify potential issues. 
-
-To run the linter locally:
+Use Pickier for linting and formatting, and run the full verification suite before pushing:
 
 ```sh
-brew install swiftlint
-swiftlint lint Hush
+bun run lint
+bun run typecheck
+bun run test:unit       # platform-free policy, preferences, statistics, tray & controller tests
+bun run test:e2e        # compiled bundle in a DOM against a deterministic bridge
+bun run test:native     # real WebKit + Craft native bridge, tray & size checks
+bun run test:native:app # LaunchServices check with 65-second hidden-WebKit background timer
+bun run verify          # build, typecheck, unit, e2e, native, and native:app
 ```
 
-You can also install SwiftLint as a build phase in Xcode to get real-time feedback:
+## Architecture
 
-1. Open your target's Build Phases tab
-2. Click the + button and select "New Run Script Phase"
-3. Add the following script:
-   ```sh
-   if which swiftlint > /dev/null; then
-     swiftlint
-   else
-     echo "warning: SwiftLint not installed, download from https://github.com/realm/SwiftLint"
-   fi
-   ```
+- `src/core/` — platform-free decision engine, preferences, statistics, tray & hero presentation (zero imports outside `src/core/`)
+- `src/runtime/` — `HushController` wiring screen-sharing detection, Focus shortcuts, permissions, and Application Support storage
+- `src/client/` — popover DOM bindings, keyboard shortcuts, and dynamic menu-bar tray integration
+- `src/app.stx` — STX popover UI template
+- `craft.config.ts` — native app bundle configuration (`trayPopover: true`, `LSUIElement: true`, macOS 13.0+)
+- `pantry.json` — pinned Craft runtime revision, capabilities, CI checks, and release policy
 
-### Build Validation
+## Continuous Integration & Releases
 
-The CI workflow builds the app in Debug mode without code signing to ensure it compiles correctly.
-
-To build locally:
-
-```sh
-cd Hush
-xcodebuild build -project Hush.xcodeproj -scheme Hush -configuration Debug
-```
-
-## Release Process
-
-For the release process, please refer to the [RELEASE.md](RELEASE.md) document.
-
-## Code Organization
-
-- **Hush/**: Main app code
-  - **HushLib/**: Core functionality
-  - **HushTests/**: Tests for the core functionality
-  - **Hush.xcodeproj/**: Xcode project file
-
-## Design Guidelines
-
-1. **Separation of Concerns**: Keep UI logic separate from business logic
-2. **Testability**: Make sure core functionality is testable
-3. **Consistency**: Follow Apple's Human Interface Guidelines
-4. **Privacy**: Respect user privacy and use the least amount of permissions necessary
-
-## Common Issues
-
-### Code Signing Problems
-
-If you encounter code signing issues, you can build without code signing for development:
-
-```sh
-xcodebuild build -project Hush.xcodeproj -scheme Hush -configuration Debug CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO
-```
-
-### SwiftLint Warnings
-
-To resolve common SwiftLint warnings:
-
-- **Unused Imports**: Remove any imports that aren't used in the file
-- **Force Unwrapping**: Use optional binding (`if let`) or nil coalescing (`??`) instead of `!`
-- **Force Try**: Use `try?` or proper error handling instead of `try!` 
+- `.github/workflows/ci.yml` delegates to Pantry's versioned `native-check.yml` workflow on `macos-15`, running lint, typecheck, unit tests, native build, E2E, `test:native`, and `test:native:app`.
+- `.github/workflows/release.yml` triggers on `v*` tags and builds, signs, notarizes, and staples a draft DMG release via Pantry.
+- Cut releases with `bun run release:patch`, `bun run release:minor`, or `bun run release:major`.

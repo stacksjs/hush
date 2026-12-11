@@ -1,81 +1,37 @@
 # Contributing to Hush
 
-Thank you for considering contributing to Hush! This document outlines the process for contributing to the project.
-
-## Code of Conduct
-
-This project and everyone participating in it is governed by our Code of Conduct. By participating, you are expected to uphold this code. Please report unacceptable behavior to [project maintainers].
-
-## How Can I Contribute?
-
-### Reporting Bugs
-
-- **Check if the bug has already been reported** by searching the Issues.
-- If you're unable to find an open issue addressing the problem, open a new one.
-- Include a **clear title and description**, as much relevant information as possible, and a **code sample** demonstrating the expected behavior that is not occurring.
-
-### Suggesting Enhancements
-
-- Open a new issue with a clear title and detailed description.
-- Include any specific examples and context.
-- Describe the current behavior and explain which behavior you expected to see instead.
-
-### Your First Code Contribution
-
-1. Fork the repository.
-2. Create a new branch (`git checkout -b feature/amazing-feature`).
-3. Make your changes.
-4. Run the tests (`swift test`).
-5. Commit your changes (`git commit -m 'Add some amazing feature'`).
-6. Push to the branch (`git push origin feature/amazing-feature`).
-7. Open a Pull Request.
-
-### Pull Requests
-
-1. Update the README.md and documentation with details of changes if appropriate.
-2. Update the CHANGELOG.md with details of changes.
-3. The PR should work for macOS 12.0+.
-4. Make sure the CI passes.
-
-## Development Process
-
-### Setting Up Development Environment
-
-1. Install Xcode 14.0 or later.
-2. Clone the repository.
-3. Open `Hush.xcodeproj` in Xcode.
-
-### Testing
-
-- Make sure to write tests for new features or bug fixes.
-- Run `swift test` to execute the test suite.
-
-### Coding Style
-
-- Follow the Swift API Design Guidelines.
-- Use SwiftLint for code style validation.
-- Run `swiftlint` before submitting PR to ensure your code follows our style.
-
-### Commit Messages
-
-We use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages:
-
-- `feat`: A new feature
-- `fix`: A bug fix
-- `docs`: Documentation changes
-- `style`: Code style changes (formatting, semicolons, etc)
-- `refactor`: Code changes that neither fix bugs nor add features
-- `test`: Adding or updating tests
-- `chore`: Changes to the build process or auxiliary tools
-
-Example: `feat: add support for screen sharing detection in Microsoft Teams`
-
-## Release Process
-
-For information about our release process, see [RELEASE.md](RELEASE.md).
-
-## Questions?
-
-Feel free to contact the project maintainers if you have any questions or need help getting started.
-
 Thank you for contributing to Hush!
+
+## How to Contribute
+
+### Reporting Bugs & Suggesting Enhancements
+
+- Check existing [Issues](https://github.com/stacksjs/hush/issues) first to avoid duplicates.
+- Include your macOS version, Hush version, and clear reproduction steps (including which conferencing or browser client was sharing).
+
+### Code Contributions
+
+1. Fork the repository and create a branch (`git checkout -b feat/your-improvement`).
+2. Keep application code in **STX** and **TypeScript** — do not add Swift or Kotlin to this repository. Platform capabilities belong in Craft and `@stacksjs/desktop`.
+3. Keep `src/core/` platform-free with no imports outside `src/core/`.
+4. Keep the packaged `Hush.app` bundle under the 4 MiB budget.
+5. Run linting and verification before opening a PR:
+
+```sh
+bun install --frozen-lockfile
+bun run lint
+bun run verify
+```
+
+## Style & Commits
+
+- Lint and format with **Pickier** (`bun run lint`, `bun run format:fix`).
+- Use [Conventional Commits](https://www.conventionalcommits.org/):
+  - `feat:` — a new feature
+  - `fix:` — a bug fix
+  - `docs:` — documentation updates
+  - `refactor:` — code restructuring without behavior change
+  - `test:` — adding or updating tests
+  - `chore:` — tooling, dependencies, or asset updates
+
+See [DEVELOPMENT.md](DEVELOPMENT.md) and [README.md](../README.md) for architecture and native testing details.
