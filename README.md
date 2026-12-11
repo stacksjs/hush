@@ -11,13 +11,14 @@
 
 ## Features
 
-- **A native menu-bar home** — a compact, rounded popover with a custom Hush mark, native switches, automatic light and dark appearance, and Escape to dismiss
+- **A native menu-bar home** — a compact, rounded popover with a display-and-crescent Hush emblem, native switches, automatic light and dark appearance, and keyboard shortcuts (`Esc` to dismiss, `⌘⇧F` to toggle Focus, `⌘,` for timing & shortcuts, `⌘Q` to quit)
+- **State-aware menu-bar icon & right-click menu** — a crisp Retina template icon shifts between outlined (idle), badged (sharing detected), and solid-filled (Focus active), with a live tooltip and a native right-click menu for quick Focus and preference toggles
 
 - 🎯 **Detection that means something** — matches the sharing *indicator* a conferencing app shows while a share is live, not the mere presence of the app
 - 🔕 **Automatic Focus** — turns Do Not Disturb on when you start presenting, off when you stop
-- 🌊 **No flapping** — transitions are debounced in both directions, so a sharing toolbar that rebuilds mid-meeting doesn't unsilence your Mac
+- 🌊 **No flapping** — transitions are debounced in both directions (configurable right from **Timing & shortcuts**), so a sharing toolbar that rebuilds mid-meeting doesn't unsilence your Mac
 - 🤝 **Leaves your Focus alone** — never turns off a Focus it didn't turn on
-- 📊 **Usage statistics** — sessions, total quiet time, average session length
+- 📊 **Usage statistics** — live session timer, sessions count, total quiet time, average session length, and safe two-step reset
 - 🚀 **Launch at login** — optional, and reconciled with what you set in System Settings
 - 🔒 **Local only** — nothing leaves your Mac
 
@@ -52,9 +53,7 @@ shortcuts, created once:
 2. Add the **Set Focus** action, set to turn Do Not Disturb **on**
 3. Create a second shortcut named **Hush Focus Off** that turns it **off**
 
-Hush checks for both at launch and tells you if either is missing, rather than
-failing at the moment a meeting starts. You can point it at different names in
-`~/Library/Application Support/Hush/preferences.json`.
+Hush checks for both at launch and shows an interactive checklist with one-click copy and an **Open Shortcuts** button if either is missing, automatically re-checking when you return to the popover. You can customize shortcut names and timing delays directly in the **Timing & shortcuts** panel (`⌘,`) or in `~/Library/Application Support/Hush/preferences.json`.
 
 Chrome and Dia tab-only sharing, Discord, and Slack also need **Accessibility**
 permission. Hush’s “Detect sharing controls” panel opens the native permission setup explicitly;
