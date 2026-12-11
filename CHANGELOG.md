@@ -1,3 +1,36 @@
+[Compare changes](https://github.com/stacksjs/hush/compare/v0.2.6...v0.3.0)
+
+## ✨ Features
+
+- **ui**: surface accurate hero copy for paused, pending, and cooldown states ([0ca4db9](https://github.com/stacksjs/hush/commit/0ca4db9)) _(by Chris <chrisbreuer93@gmail.com>)_
+- **ui**: add timing, custom shortcuts, and stats reset controls ([012b963](https://github.com/stacksjs/hush/commit/012b963)) _(by Chris <chrisbreuer93@gmail.com>)_
+- **ui**: elevate popover design, setup checklist, dismissible errors, and shortcuts ([51e6b10](https://github.com/stacksjs/hush/commit/51e6b10)) _(by Chris <chrisbreuer93@gmail.com>)_
+- **tray**: reflect live state in tray icon, tooltip, and right-click menu ([1cdbddb](https://github.com/stacksjs/hush/commit/1cdbddb)) _(by Chris <chrisbreuer93@gmail.com>)_
+- **brand**: redesign Hush emblem, app icon, and multi-state tray icons ([869c29b](https://github.com/stacksjs/hush/commit/869c29b)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## 🐛 Bug Fixes
+
+- **ci**: pin create-dmg 1.2.3 and upgrade Pantry workflows to v0.11.234 ([8aae49c](https://github.com/stacksjs/hush/commit/8aae49c)) _(by Chris <chrisbreuer93@gmail.com>)_
+- **core**: prevent stats double-counting and auto-refresh missing shortcuts ([407736d](https://github.com/stacksjs/hush/commit/407736d)) _(by Chris <chrisbreuer93@gmail.com>)_
+- **test**: query parsed scripts and inject assertions at closing body tag ([1877c8d](https://github.com/stacksjs/hush/commit/1877c8d)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## 📝 Documentation
+
+- update DEVELOPMENT.md and CONTRIBUTING.md for Stacks and Craft ([97b976f](https://github.com/stacksjs/hush/commit/97b976f)) _(by Chris <chrisbreuer93@gmail.com>)_
+- document dynamic tray states, context menu, shortcuts, and timing settings ([46b6cc4](https://github.com/stacksjs/hush/commit/46b6cc4)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## 🔧 Chores
+
+- release v0.3.0 ([d64b62f](https://github.com/stacksjs/hush/commit/d64b62f)) _(by Chris <chrisbreuer93@gmail.com>)_
+- update deps ([da7b969](https://github.com/stacksjs/hush/commit/da7b969)) _(by Chris <chrisbreuer93@gmail.com>)_
+- **brand**: refresh DMG background, GitHub cover, and social card ([ca89f3f](https://github.com/stacksjs/hush/commit/ca89f3f)) _(by Chris <chrisbreuer93@gmail.com>)_
+- **deps**: stacks 0.75.629 ([5fb301a](https://github.com/stacksjs/hush/commit/5fb301a)) _(by Chris Breuer <chris@stacksjs.com>)_
+
+## Contributors
+
+- _Chris <chrisbreuer93@gmail.com>_
+- _Chris Breuer <chris@stacksjs.com>_
+
 [Compare changes](https://github.com/stacksjs/hush/compare/v0.2.5...v0.2.6)
 
 ## 🐛 Bug Fixes
