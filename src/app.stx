@@ -440,7 +440,7 @@ const intervalOptions = [
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-top">
         <div>
-          <p class="eyebrow">Room for a little quiet</p>
+          <p id="hero-eyebrow" class="eyebrow">Room for a little quiet</p>
           <h2 id="hero-title">Ready when you share.</h2>
           <p id="hero-description" class="hero-copy">Your next call, without the interruptions.</p>
         </div>

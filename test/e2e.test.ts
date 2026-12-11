@@ -361,9 +361,11 @@ describe('Hush end to end (built bundle in a DOM)', () => {
     h.click('pref-automatic')
     await h.settle()
     expect(h.checked('pref-automatic')).toBe(false)
+    expect(h.text('hero-title')).toBe('Automatic Focus is paused.')
 
     h.emitShare(SHARING)
     await h.settle()
+    expect(h.text('hero-title')).toBe('Sharing in manual mode.')
     await new Promise(r => setTimeout(r, 1100))
     await h.settle()
 

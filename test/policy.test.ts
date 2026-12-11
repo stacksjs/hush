@@ -2,6 +2,7 @@ import type { PolicyState, Preferences } from '../src/core/types'
 import { describe, expect, it } from 'bun:test'
 import { describe as describeState, evaluate, toggleManually } from '../src/core/policy'
 import { DEFAULT_PREFERENCES } from '../src/core/preferences'
+import { resolveHeroCopy } from '../src/core/presentation'
 import { IDLE_TRAY_TOOLTIP, resolveTrayPresentation } from '../src/core/tray'
 import { initialPolicyState } from '../src/core/types'
 
@@ -206,5 +207,56 @@ describe('resolveTrayPresentation', () => {
     const toggle = p.menu.find(item => item.id === 'toggle-focus')
     expect(toggle?.enabled).toBe(false)
     expect(toggle?.label).toBe('Your Focus Is Active')
+  })
+})
+
+describe('resolveHeroCopy', () => {
+  const base = {
+    sharingReadable: true,
+    share: { sharing: false, sources: [] },
+    engaged: false,
+    transitionPending: false,
+    systemFocus: false,
+    prefs: { automaticallyEnable: true },
+  }
+
+  it('communicates pending activation and post-share cooldown transitions clearly', () => {
+    const activating = resolveHeroCopy({
+      ...base,
+      share: { sharing: true, sources: [{ app: 'Zoom', window: 'Share', kind: 'conference' }] },
+      transitionPending: true,
+    })
+    expect(activating.title).toBe('Quieting down…')
+
+    const cooling = resolveHeroCopy({
+      ...base,
+      engaged: true,
+      transitionPending: true,
+    })
+    expect(cooling.eyebrow).toBe('Cooling down')
+    expect(cooling.title).toBe('Returning to normal…')
+  })
+
+  it('distinguishes manual paused mode from ready and user-Focus preservation', () => {
+    expect(resolveHeroCopy({ ...base, prefs: { automaticallyEnable: false } }).title).toBe('Automatic Focus is paused.')
+    expect(resolveHeroCopy({
+      ...base,
+      share: { sharing: true, sources: [{ app: 'Zoom', window: 'Share', kind: 'conference' }] },
+      prefs: { automaticallyEnable: false },
+    }).title).toBe('Sharing in manual mode.')
+    expect(resolveHeroCopy({
+      ...base,
+      share: { sharing: true, sources: [{ app: 'Zoom', window: 'Share', kind: 'conference' }] },
+      systemFocus: true,
+    }).title).toBe('Your Focus comes first.')
+  })
+
+  it('guides the user to finish setup when sharing starts with incomplete prerequisites', () => {
+    const copy = resolveHeroCopy({
+      ...base,
+      share: { sharing: true, sources: [{ app: 'Zoom', window: 'Share', kind: 'conference' }] },
+    })
+    expect(copy.eyebrow).toBe('Setup needed')
+    expect(copy.title).toBe('Finish setup to silence calls.')
   })
 })

@@ -1,6 +1,7 @@
 import type { HushState } from '../runtime/controller'
 import { app, clipboard, nativeTray, nativeWindow, shell } from '@stacksjs/desktop/browser'
 import { HUSH_TRAY_ICONS } from '../brand'
+import { resolveHeroCopy } from '../core/presentation'
 import { activeSessionSeconds, averageSessionSeconds, formatDuration } from '../core/statistics'
 import { resolveTrayPresentation } from '../core/tray'
 import { HushController } from '../runtime/controller'
@@ -85,8 +86,10 @@ function render(state: HushState): void {
     readiness.textContent = !ready ? 'Setup needed' : state.sharingReadable ? 'All set' : 'Checking…'
     readiness.dataset.state = !ready ? 'setup' : !state.sharingReadable ? 'checking' : state.engaged ? 'engaged' : 'ready'
   }
-  setText('hero-title', !state.sharingReadable ? 'Getting ready…' : state.engaged ? 'Enjoy a little quiet.' : state.share.sharing ? 'Your Focus comes first.' : 'Ready when you share.')
-  setText('hero-description', !state.sharingReadable ? 'Checking your Mac’s sharing controls.' : state.engaged ? 'Notifications can wait. Be here, now.' : state.systemFocus === true ? 'Your existing Focus stays just as you left it.' : 'Your next call, without the interruptions.')
+  const hero = resolveHeroCopy(state)
+  setText('hero-eyebrow', hero.eyebrow)
+  setText('hero-title', hero.title)
+  setText('hero-description', hero.description)
   setChecked('toggle-focus', state.engaged || state.systemFocus === true)
   const focusControl = el<HTMLInputElement>('toggle-focus')
   if (focusControl) {
