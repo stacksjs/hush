@@ -65,6 +65,9 @@
     },
     "release": {
       "draft": true
+    },
+    "registry": {
+      "domain": "github.com/stacksjs/hush"
     }
   },
   "version": "0.3.0"

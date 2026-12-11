@@ -15,4 +15,5 @@ jobs:
     with:
       release: true
     secrets:
+      PANTRY_TOKEN: ${{ secrets.PANTRY_TOKEN }}
       DOTENV_PRIVATE_KEY_PRODUCTION: ${{ secrets.DOTENV_PRIVATE_KEY_PRODUCTION }}
