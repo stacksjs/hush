@@ -2,6 +2,7 @@ import type { PolicyState, Preferences } from '../src/core/types'
 import { describe, expect, it } from 'bun:test'
 import { describe as describeState, evaluate, toggleManually } from '../src/core/policy'
 import { DEFAULT_PREFERENCES } from '../src/core/preferences'
+import { IDLE_TRAY_TOOLTIP, resolveTrayPresentation } from '../src/core/tray'
 import { initialPolicyState } from '../src/core/types'
 
 function prefs(overrides: Partial<Preferences> = {}): Preferences {
@@ -152,5 +153,58 @@ describe('describe', () => {
   it('distinguishes a lingering Focus from an idle one', () => {
     expect(describeState(false, [], true)).toBe('Focus on — sharing ended')
     expect(describeState(false, [], false)).toBe('Not sharing')
+  })
+})
+
+describe('resolveTrayPresentation', () => {
+  const base = {
+    sharingReadable: true,
+    share: { sharing: false, sources: [] },
+    engaged: false,
+    systemFocus: false,
+    status: 'Not sharing',
+    prefs: { automaticallyEnable: true, keepEnabledAfterSharing: false },
+  }
+
+  it('uses the idle icon and tagline tooltip when quiet and not sharing', () => {
+    const p = resolveTrayPresentation(base)
+    expect(p.icon).toBe('idle')
+    expect(p.tooltip).toBe(IDLE_TRAY_TOOLTIP)
+    expect(p.menu.find(item => item.id === 'toggle-focus')?.label).toBe('Turn Focus On')
+    expect(p.menu.find(item => item.id === 'toggle-focus')?.enabled).toBe(true)
+  })
+
+  it('switches to the sharing icon and live tooltip before Focus engages', () => {
+    const p = resolveTrayPresentation({
+      ...base,
+      share: { sharing: true, sources: [{ app: 'Zoom', window: 'Share', kind: 'conference' }] },
+      status: 'Sharing in Zoom',
+    })
+    expect(p.icon).toBe('sharing')
+    expect(p.tooltip).toBe('Hush — Sharing in Zoom')
+  })
+
+  it('switches to the active icon and engaged tooltip when Focus is on', () => {
+    const p = resolveTrayPresentation({
+      ...base,
+      share: { sharing: true, sources: [{ app: 'Zoom', window: 'Share', kind: 'conference' }] },
+      engaged: true,
+      systemFocus: true,
+      status: 'Sharing in Zoom',
+    })
+    expect(p.icon).toBe('active')
+    expect(p.tooltip).toBe('Hush — Focus on · Sharing in Zoom')
+    expect(p.menu.find(item => item.id === 'toggle-focus')?.label).toBe('Turn Focus Off')
+  })
+
+  it('disables the Focus menu action when preserving a user-enabled Focus', () => {
+    const p = resolveTrayPresentation({
+      ...base,
+      systemFocus: true,
+      engaged: false,
+    })
+    const toggle = p.menu.find(item => item.id === 'toggle-focus')
+    expect(toggle?.enabled).toBe(false)
+    expect(toggle?.label).toBe('Your Focus Is Active')
   })
 })

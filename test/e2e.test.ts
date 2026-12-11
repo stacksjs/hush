@@ -1,3 +1,4 @@
+import { HUSH_TRAY_ICONS } from '../src/brand'
 import { mockBackgroundDelay } from '../test-utils/background-delay'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
@@ -398,5 +399,40 @@ describe('Hush end to end (built bundle in a DOM)', () => {
     // Setup guidance comes back, because a missing shortcut is what this
     // almost always means.
     expect(h.hidden('setup')).toBe(false)
+  })
+
+  it('updates the menu bar tray icon and tooltip dynamically across idle, sharing, and active states', async () => {
+    const iconCalls = () => h.calls.filter(c => c.ns === 'tray' && c.method === 'setIcon').map(c => c.args[0])
+    const tooltipCalls = () => h.calls.filter(c => c.ns === 'tray' && c.method === 'setTooltip').map(c => c.args[0])
+
+    expect(iconCalls().at(-1)).toBe(HUSH_TRAY_ICONS.idle)
+    expect(tooltipCalls().at(-1)).toBe('Hush — a little peace of mind')
+
+    h.emitShare(SHARING)
+    await h.settle()
+    expect(iconCalls().at(-1)).toBe(HUSH_TRAY_ICONS.sharing)
+    expect(tooltipCalls().at(-1)).toBe('Hush — Sharing in zoom.us')
+
+    await new Promise(r => setTimeout(r, 1100))
+    await h.settle()
+    expect(iconCalls().at(-1)).toBe(HUSH_TRAY_ICONS.active)
+    expect(tooltipCalls().at(-1)).toBe('Hush — Focus on · Sharing in zoom.us')
+  })
+
+  it('handles native tray right-click menu actions for Focus, preferences, and clean quit', async () => {
+    expect(findCall(h.calls, 'tray', 'setMenu')).toBeDefined()
+
+    h.window.dispatchEvent(new h.window.CustomEvent('craft:tray:menuAction', { detail: { action: 'toggle-focus' } }))
+    await h.settle()
+    expect(h.text('focus-state')).toBe('Focus is on')
+
+    h.window.dispatchEvent(new h.window.CustomEvent('craft:tray:menuAction', { detail: { action: 'toggle-automatic' } }))
+    await h.settle()
+    expect(h.checked('pref-automatic')).toBe(false)
+
+    h.window.dispatchEvent(new h.window.CustomEvent('craft:tray:menuAction', { detail: { action: 'hush-quit' } }))
+    await h.settle()
+    expect(findCall(h.calls, 'screenSharing', 'unwatch')).toBeDefined()
+    expect(findCall(h.calls, 'app', 'quit')).toBeDefined()
   })
 })

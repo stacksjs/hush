@@ -1,7 +1,8 @@
 import type { HushState } from '../runtime/controller'
 import { app, nativeTray, nativeWindow } from '@stacksjs/desktop/browser'
-import { HUSH_TRAY_ICON } from '../brand'
+import { HUSH_TRAY_ICONS } from '../brand'
 import { averageSessionSeconds, formatDuration } from '../core/statistics'
+import { resolveTrayPresentation } from '../core/tray'
 import { HushController } from '../runtime/controller'
 
 /**
@@ -79,6 +80,39 @@ function render(state: HushState): void {
   setText('stat-sessions', String(state.stats.sessions))
   setText('stat-total', formatDuration(state.stats.totalActiveSeconds))
   setText('stat-average', formatDuration(averageSessionSeconds(state.stats)))
+
+  if (trayReady) void syncTray(state)
+}
+
+let trayReady = false
+let lastTrayIcon: string | null = null
+let lastTrayTooltip: string | null = null
+let lastTrayMenuJson: string | null = null
+
+async function syncTray(state: HushState): Promise<void> {
+  const presentation = resolveTrayPresentation(state)
+  const icon = HUSH_TRAY_ICONS[presentation.icon]
+  const menuJson = JSON.stringify(presentation.menu)
+
+  const tasks: Promise<void>[] = []
+  if (icon !== lastTrayIcon) {
+    lastTrayIcon = icon
+    tasks.push(nativeTray.setIcon(icon))
+  }
+  if (presentation.tooltip !== lastTrayTooltip) {
+    lastTrayTooltip = presentation.tooltip
+    tasks.push(nativeTray.setTooltip(presentation.tooltip))
+  }
+  if (menuJson !== lastTrayMenuJson) {
+    lastTrayMenuJson = menuJson
+    tasks.push(nativeTray.setMenu(presentation.menu))
+  }
+  await Promise.all(tasks)
+}
+
+function quitGracefully(): void {
+  contentObserver?.disconnect()
+  void controller.stop().then(() => app.quit()).catch(reportError)
 }
 
 function reportError(error: unknown): void {
@@ -122,9 +156,23 @@ async function boot(): Promise<void> {
     void controller.requestAccessibility().catch(reportError)
   })
 
-  el('quit')?.addEventListener('click', () => {
-    contentObserver?.disconnect()
-    void controller.stop().then(() => app.quit()).catch(reportError)
+  el('quit')?.addEventListener('click', quitGracefully)
+
+  nativeTray.onMenuAction(({ action }) => {
+    const current = controller.snapshot()
+    if (action === 'toggle-focus') {
+      if (current.systemFocus === true && !current.engaged) return
+      void controller.toggleFocus(!current.engaged).catch(reportError)
+    }
+    else if (action === 'toggle-automatic') {
+      void controller.updatePreferences({ automaticallyEnable: !current.prefs.automaticallyEnable }).catch(reportError)
+    }
+    else if (action === 'toggle-keep') {
+      void controller.updatePreferences({ keepEnabledAfterSharing: !current.prefs.keepEnabledAfterSharing }).catch(reportError)
+    }
+    else if (action === 'hush-quit') {
+      quitGracefully()
+    }
   })
 
   window.addEventListener('keydown', (event) => {
@@ -139,9 +187,9 @@ async function boot(): Promise<void> {
   })
 
   await controller.start()
-  await nativeTray.setIcon(HUSH_TRAY_ICON)
+  trayReady = true
+  await syncTray(controller.snapshot())
   await nativeTray.setTitle('')
-  await nativeTray.setTooltip('Hush — a little peace of mind')
   const root = el('app')
   if (root) {
     root.dataset.ready = 'true'
