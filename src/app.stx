@@ -1,16 +1,18 @@
 <script server>
+import pkg from '../package.json'
 import { HUSH_MARK } from './brand'
 import { FOCUS_OFF_SHORTCUT, FOCUS_ON_SHORTCUT } from './core/preferences'
 
-const setupSteps = [
-  `Create “${FOCUS_ON_SHORTCUT}” in Shortcuts with Set Focus → Do Not Disturb → On.`,
-  `Create “${FOCUS_OFF_SHORTCUT}” with Set Focus → Do Not Disturb → Off.`,
+const appVersion = pkg.version
+const shortcutItems = [
+  { key: 'on', name: FOCUS_ON_SHORTCUT, action: 'Set Focus → Do Not Disturb → On' },
+  { key: 'off', name: FOCUS_OFF_SHORTCUT, action: 'Set Focus → Do Not Disturb → Off' },
 ]
 const preferences = [
   { id: 'pref-automatic', title: 'Automatic Focus', description: 'Quiet when you share. Back when you finish.', icon: 'sparkles' },
   { id: 'pref-keep', title: 'Stay in Focus', description: 'Keep the quiet after your call.', icon: 'moon' },
-  { id: 'pref-notify', title: 'Gentle notifications', description: 'A little heads-up when Focus changes.', icon: 'bell' },
-  { id: 'pref-login', title: 'Launch at login', description: 'Ready whenever your Mac is.', icon: 'power' },
+  { id: 'pref-notify', title: 'Gentle notifications', description: 'A subtle heads-up when Focus changes.', icon: 'bell' },
+  { id: 'pref-login', title: 'Launch at login', description: 'Ready whenever your Mac starts up.', icon: 'power' },
 ]
 </script>
 <!DOCTYPE html>
@@ -22,91 +24,334 @@ const preferences = [
   <style>
     :root {
       color-scheme: light dark;
-      --surface: rgba(247, 248, 246, .94);
-      --card: rgba(255, 255, 255, .8);
-      --ink: #202b2c;
-      --muted: #6c7978;
-      --line: rgba(36, 63, 59, .09);
-      --accent: #37776d;
-      --accent-soft: #e5eeea;
-      --hero: linear-gradient(125deg, #e7f0e9, #eff2e9);
-      --hero-ink: #345e52;
-      --focus: #247b68;
-      --warning: #936124;
+      --surface: rgba(246, 248, 246, .96);
+      --card: rgba(255, 255, 255, .86);
+      --row-hover: rgba(45, 102, 91, .045);
+      --ink: #1b2827;
+      --muted: #5d6e6c;
+      --line: rgba(31, 61, 56, .1);
+      --accent: #2c6e62;
+      --accent-soft: rgba(44, 110, 98, .12);
+      --icon-bg: rgba(44, 110, 98, .085);
+      --hero: linear-gradient(135deg, #e6f0ea 0%, #eff4ee 100%);
+      --hero-border: rgba(44, 110, 98, .16);
+      --hero-ink: #244a42;
+      --hero-muted: rgba(36, 74, 66, .76);
+      --hero-pill: rgba(44, 110, 98, .1);
+      --hero-active: linear-gradient(135deg, #275b50 0%, #193e37 100%);
+      --hero-active-border: rgba(145, 222, 194, .26);
+      --hero-active-ink: #f4faf6;
+      --hero-active-muted: rgba(232, 247, 239, .82);
+      --hero-active-pill: rgba(255, 255, 255, .14);
+      --focus: #23836d;
+      --focus-glow: rgba(35, 131, 109, .22);
+      --warning: #925a19;
+      --warning-soft: rgba(180, 116, 36, .12);
+      --warning-border: rgba(180, 116, 36, .24);
+      --shadow-card: 0 1px 2px rgba(17, 38, 34, .04);
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --surface: rgba(25, 31, 31, .95);
-        --card: rgba(255, 255, 255, .045);
-        --ink: #edf2ed;
-        --muted: #9baaa5;
-        --line: rgba(221, 238, 226, .085);
-        --accent: #a6cebc;
-        --accent-soft: #2d413a;
-        --hero: linear-gradient(125deg, #293e35, #29352f);
-        --hero-ink: #cfdfcf;
-        --focus: #9ad4b8;
-        --warning: #e1bc82;
+        --surface: rgba(22, 28, 28, .96);
+        --card: rgba(255, 255, 255, .048);
+        --row-hover: rgba(154, 212, 184, .06);
+        --ink: #eef4f0;
+        --muted: #96a8a2;
+        --line: rgba(214, 236, 224, .09);
+        --accent: #8ccdb2;
+        --accent-soft: rgba(140, 205, 178, .14);
+        --icon-bg: rgba(140, 205, 178, .1);
+        --hero: linear-gradient(135deg, #223731 0%, #1d2d29 100%);
+        --hero-border: rgba(140, 205, 178, .14);
+        --hero-ink: #e4f1ea;
+        --hero-muted: rgba(214, 233, 223, .76);
+        --hero-pill: rgba(255, 255, 255, .08);
+        --hero-active: linear-gradient(135deg, #26594d 0%, #183a33 100%);
+        --hero-active-border: rgba(154, 220, 192, .3);
+        --hero-active-ink: #f5fbf7;
+        --hero-active-muted: rgba(226, 245, 236, .84);
+        --hero-active-pill: rgba(255, 255, 255, .14);
+        --focus: #87d6b3;
+        --focus-glow: rgba(135, 214, 179, .24);
+        --warning: #e8bd7b;
+        --warning-soft: rgba(232, 189, 123, .13);
+        --warning-border: rgba(232, 189, 123, .26);
+        --shadow-card: 0 1px 2px rgba(0, 0, 0, .2);
       }
     }
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
     html { background: transparent; }
-    body { margin: 0; color: var(--ink); background: var(--surface); font: 12px/1.45 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-    button, input { font: inherit; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--surface);
+      font: 12px/1.45 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; }
     button { cursor: pointer; }
-    button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
     button:disabled { opacity: .45; cursor: wait; }
-    #app { padding: 20px; display: flex; flex-direction: column; gap: 17px; }
+    #app { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
     h1, h2, p { margin: 0; }
-    .header { display: flex; align-items: center; gap: 10px; }
-    .brand { height: 36px; width: 36px; flex: none; border-radius: 11px; color: #f0f6ed; background: linear-gradient(145deg, #426e60, #203c36); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 2px 3px rgba(20,40,30,.09); }
+
+    .header { display: flex; align-items: center; gap: 11px; }
+    .brand {
+      height: 38px;
+      width: 38px;
+      flex: none;
+      padding: 4px;
+      border-radius: 11px;
+      color: #f4faf6;
+      background: linear-gradient(145deg, #3c7c6c 0%, #1c443b 60%, #112924 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .26), inset 0 0 0 1px rgba(255, 255, 255, .1), 0 3px 8px rgba(13, 36, 30, .18);
+    }
     .brand svg { display: block; width: 100%; height: 100%; }
-    h1 { font-size: 19px; font-weight: 650; letter-spacing: -.6px; line-height: 1.2; }
-    .tagline { font-size: 10px; color: var(--muted); margin-top: 2px; }
-    .badge { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 10px; color: var(--accent); background: var(--accent-soft); padding: 4px 8px; border-radius: 20px; white-space: nowrap; }
-    .badge::before { content: ''; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
-    .hero { background: var(--hero); border-radius: 15px; padding: 15px 16px; color: var(--hero-ink); border: 1px solid var(--line); }
+    h1 { font-size: 18px; font-weight: 660; letter-spacing: -.45px; line-height: 1.15; }
+    .tagline { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 560;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .badge::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .badge[data-state="setup"] { color: var(--warning); background: var(--warning-soft); }
+    .badge[data-state="checking"] { color: var(--muted); background: var(--line); }
+
+    .hero {
+      background: var(--hero);
+      border-radius: 15px;
+      padding: 15px 16px;
+      color: var(--hero-ink);
+      border: 1px solid var(--hero-border);
+      box-shadow: var(--shadow-card);
+    }
+    #app[data-engaged="true"] .hero {
+      background: var(--hero-active);
+      border-color: var(--hero-active-border);
+      color: var(--hero-active-ink);
+      box-shadow: 0 6px 18px rgba(17, 46, 39, .2);
+    }
+    #app[data-engaged="true"] .hero-copy,
+    #app[data-engaged="true"] .eyebrow { color: var(--hero-active-muted); opacity: 1; }
+    #app[data-engaged="true"] .hero-pill { background: var(--hero-active-pill); color: var(--hero-active-ink); }
+
     .hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-    .eyebrow { font-size: 9px; letter-spacing: 1.3px; font-weight: 650; text-transform: uppercase; opacity: .75; }
-    .hero h2 { font-size: 18px; line-height: 1.25; letter-spacing: -.55px; font-weight: 600; margin: 6px 0 5px; }
-    .hero-copy { font-size: 11px; opacity: .85; }
-    .quiet-symbol { width: 31px; height: 31px; opacity: .65; margin-top: 10px; flex: none; }
-    .status-line { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 10px; }
-    .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .55; }
-    #app[data-sharing="true"] .dot { opacity: 1; background: var(--focus); box-shadow: 0 0 0 3px rgba(83, 157, 117, .12); }
-    #sources { white-space: pre-line; overflow-wrap: anywhere; margin-top: 7px; font-size: 10px; opacity: .8; }
-    .section-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; }
-    .section-heading h2 { font-size: 10px; letter-spacing: .2px; color: var(--muted); font-weight: 500; }
-    .group { border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
-    .preference { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+    .eyebrow {
+      font-size: 9.5px;
+      letter-spacing: 1.1px;
+      font-weight: 650;
+      text-transform: uppercase;
+      color: var(--hero-muted);
+    }
+    .hero h2 { font-size: 17px; line-height: 1.24; letter-spacing: -.45px; font-weight: 620; margin: 5px 0 4px; }
+    .hero-copy { font-size: 11px; color: var(--hero-muted); }
+    .quiet-symbol {
+      width: 34px;
+      height: 34px;
+      opacity: .72;
+      margin-top: 4px;
+      flex: none;
+    }
+    #app[data-engaged="true"] .quiet-symbol { opacity: .95; }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .status-line { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 500; min-width: 0; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; flex: none; }
+    #app[data-sharing="true"] .dot,
+    #app[data-engaged="true"] .dot {
+      opacity: 1;
+      background: var(--focus);
+      box-shadow: 0 0 0 3px var(--focus-glow);
+    }
+    #app[data-engaged="true"] .dot { background: #8be7bf; box-shadow: 0 0 0 3px rgba(139, 231, 191, .28); }
+    .hero-pill {
+      font-size: 10px;
+      font-weight: 560;
+      font-variant-numeric: tabular-nums;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--hero-pill);
+      white-space: nowrap;
+      flex: none;
+    }
+    #sources {
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+      margin-top: 8px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: var(--hero-pill);
+      font-size: 10px;
+      line-height: 1.4;
+      opacity: .92;
+    }
+
+    .error-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      color: var(--warning);
+      background: var(--warning-soft);
+      border: 1px solid var(--warning-border);
+      padding: 9px 10px;
+      border-radius: 10px;
+      font-size: 10.5px;
+      line-height: 1.4;
+    }
+    .error-banner #error { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .icon-button {
+      border: 0;
+      background: transparent;
+      color: currentColor;
+      padding: 0 3px;
+      line-height: 1;
+      font-size: 14px;
+      opacity: .72;
+      border-radius: 5px;
+      flex: none;
+    }
+    .icon-button:hover { opacity: 1; background: rgba(128, 128, 128, .14); }
+
+    .section-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; padding: 0 2px; }
+    .section-heading h2 { font-size: 10.5px; letter-spacing: .15px; color: var(--muted); font-weight: 560; }
+    .group {
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--card);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+    .preference { display: flex; align-items: center; gap: 10px; padding: 9px 12px; }
+    .preference:hover { background: var(--row-hover); }
     .preference + .preference { border-top: 1px solid var(--line); }
+    .icon-chip {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--icon-bg);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+    .icon { width: 14px; height: 14px; flex: none; }
     .preference-label { cursor: pointer; flex: 1; min-width: 0; }
-    .preference-title { display: block; font-size: 11px; font-weight: 500; }
-    .preference-description { display: block; margin-top: 1px; color: var(--muted); font-size: 9px; }
+    .preference-title { display: block; font-size: 11.5px; font-weight: 540; }
+    .preference-description { display: block; margin-top: 1px; color: var(--muted); font-size: 10px; line-height: 1.35; }
     .preference-control { display: flex; align-items: center; flex: none; }
     .preference-control input { accent-color: var(--accent); }
-    .icon { width: 15px; height: 15px; color: var(--muted); flex: none; }
     .focus-control { padding: 10px 12px; }
-    .focus-control .preference-title { font-size: 12px; }
-    .focus-control .preference-description { font-size: 10px; }
-    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); padding: 12px 0; }
-    .stat { text-align: center; }
+    .focus-control .preference-title { font-size: 12px; font-weight: 580; }
+    .focus-control .preference-description { font-size: 10.5px; }
+
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); padding: 11px 0; }
+    .stat { text-align: center; padding: 0 6px; }
     .stat + .stat { border-left: 1px solid var(--line); }
-    .stat-value { font-size: 18px; line-height: 1.1; font-weight: 500; letter-spacing: -.6px; font-variant-numeric: tabular-nums; }
-    .stat-label { font-size: 9px; color: var(--muted); margin-top: 5px; }
-    footer { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 1px; color: var(--muted); font-size: 9px; }
-    .privacy { display: flex; align-items: center; gap: 5px; }
-    .privacy svg { height: 11px; width: 11px; }
-    .text-button { border: 0; background: transparent; color: var(--accent); padding: 3px 0; font-size: 10px; }
-    .text-button:hover { opacity: .7; }
-    .setup-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--card); }
-    .setup-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 5px; font-size: 11px; }
-    .setup-card p, .setup-card ol { font-size: 10px; color: var(--muted); }
-    .setup-card ol { margin: 7px 0 0; padding-left: 16px; }
-    .setup-card li + li { margin-top: 5px; }
-    #error { color: var(--warning); font-size: 10px; border: 1px solid var(--line); padding: 9px 11px; border-radius: 9px; }
-    @media (prefers-reduced-motion: no-preference) { button, input { transition: opacity .15s ease; } }
+    .stat-value { font-size: 17px; line-height: 1.15; font-weight: 600; letter-spacing: -.45px; font-variant-numeric: tabular-nums; }
+    .stat-label { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+    .setup-card {
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 11px 12px;
+      background: var(--card);
+      box-shadow: var(--shadow-card);
+    }
+    .setup-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; font-size: 11.5px; }
+    .setup-actions { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+    .setup-card p { font-size: 10.5px; color: var(--muted); line-height: 1.4; }
+    .setup-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .setup-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      padding: 7px 8px;
+      border-radius: 9px;
+      background: var(--row-hover);
+      font-size: 10px;
+      line-height: 1.35;
+      color: var(--muted);
+    }
+    .setup-step[data-installed="true"] { opacity: .68; }
+    .step-check {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 1.5px solid var(--line);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 700;
+      margin-top: 1px;
+      flex: none;
+    }
+    .setup-step[data-installed="true"] .step-check {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .step-copy { flex: 1; min-width: 0; }
+    .step-name { color: var(--ink); font-weight: 560; }
+    .chip-button {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--accent);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 9.5px;
+      font-weight: 550;
+      flex: none;
+      white-space: nowrap;
+    }
+    .chip-button:hover { background: var(--accent-soft); }
+
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: auto;
+      padding: 2px 2px 0;
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .privacy { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .privacy svg { height: 12px; width: 12px; flex: none; color: var(--accent); }
+    .footer-right { display: inline-flex; align-items: center; gap: 9px; flex: none; }
+    .version { opacity: .65; font-variant-numeric: tabular-nums; }
+    .text-button { border: 0; background: transparent; color: var(--accent); padding: 2px 0; font-size: 10.5px; font-weight: 550; }
+    .text-button:hover { opacity: .72; }
+
+    @media (prefers-reduced-motion: no-preference) {
+      button, input, .hero, .preference, .badge { transition: background-color .18s ease, border-color .18s ease, color .18s ease, opacity .15s ease; }
+      @keyframes hush-pulse {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.22); opacity: .72; }
+      }
+      #app[data-sharing="true"] .dot,
+      #app[data-engaged="true"] .dot { animation: hush-pulse 2.4s ease-in-out infinite; }
+    }
   </style>
 </head>
 <body>
@@ -120,24 +365,50 @@ const preferences = [
     <header class="header">
       <div class="brand">{!! HUSH_MARK !!}</div>
       <div><h1>Hush</h1><p class="tagline">A little peace of mind.</p></div>
-      <span id="readiness" class="badge">Checking</span>
+      <span id="readiness" class="badge" data-state="checking">Checking</span>
     </header>
 
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-top">
-        <div><p class="eyebrow">Room for a little quiet</p><h2 id="hero-title">Ready when you share.</h2><p id="hero-description" class="hero-copy">Your next call, without the interruptions.</p></div>
-        <svg class="quiet-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><use href="#icon-moon"/></svg>
+        <div>
+          <p class="eyebrow">Room for a little quiet</p>
+          <h2 id="hero-title">Ready when you share.</h2>
+          <p id="hero-description" class="hero-copy">Your next call, without the interruptions.</p>
+        </div>
+        <div class="quiet-symbol">{!! HUSH_MARK !!}</div>
       </div>
-      <div class="status-line" role="status"><span class="dot" aria-hidden="true"></span><p id="status">Checking…</p></div>
+      <div class="status-row">
+        <div class="status-line" role="status"><span class="dot" aria-hidden="true"></span><p id="status">Checking…</p></div>
+        <span id="session-elapsed" class="hero-pill" hidden></span>
+      </div>
       <p id="sources" hidden></p>
     </section>
 
-    <p id="error" role="alert" hidden></p>
+    <div id="error-banner" class="error-banner" role="alert" hidden>
+      <p id="error"></p>
+      <button type="button" id="dismiss-error" class="icon-button" aria-label="Dismiss error" title="Dismiss">×</button>
+    </div>
 
     <section class="setup-card" id="setup" hidden>
-      <div class="setup-title"><strong>Connect your Focus shortcuts</strong><button type="button" class="text-button" id="recheck-shortcuts">Check again</button></div>
+      <div class="setup-title">
+        <strong>Connect your Focus shortcuts</strong>
+        <span class="setup-actions">
+          <button type="button" class="text-button" id="open-shortcuts">Open Shortcuts</button>
+          <button type="button" class="text-button" id="recheck-shortcuts">Check again</button>
+        </span>
+      </div>
       <p>Hush uses two Shortcuts to change Focus on your Mac.</p>
-      <ol>@foreach (setupSteps as step)<li>{{ step }}</li>@endforeach</ol>
+      <ul class="setup-list">
+        @foreach (shortcutItems as item)
+          <li class="setup-step" id="shortcut-step-{{ item.key }}" data-installed="false">
+            <span class="step-check" id="shortcut-check-{{ item.key }}" aria-hidden="true"></span>
+            <span class="step-copy">
+              Create <strong class="step-name" id="shortcut-name-{{ item.key }}">“{{ item.name }}”</strong> with {{ item.action }}.
+            </span>
+            <button type="button" class="chip-button" id="copy-shortcut-{{ item.key }}">Copy</button>
+          </li>
+        @endforeach
+      </ul>
     </section>
     <section class="setup-card" id="focus-permission" hidden>
       <div class="setup-title"><strong>Allow Focus status</strong><button type="button" class="text-button" id="grant-focus">Allow</button></div>
@@ -154,7 +425,7 @@ const preferences = [
 
     <section aria-label="Focus controls">
       <div class="focus-control group preference">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-moon"/></svg>
+        <span class="icon-chip" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-moon"/></svg></span>
         <label for="toggle-focus" class="preference-label"><span class="preference-title">Focus</span><span id="focus-state" class="preference-description">Hush is idle</span></label>
         <div class="preference-control"><Checkbox id="toggle-focus" appearance="switch" /></div>
       </div>
@@ -165,7 +436,7 @@ const preferences = [
       <div class="group">
         @foreach (preferences as pref)
           <div class="preference">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-{{ pref.icon }}"/></svg>
+            <span class="icon-chip" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-{{ pref.icon }}"/></svg></span>
             <label for="{{ pref.id }}" class="preference-label"><span class="preference-title">{{ pref.title }}</span><span class="preference-description">{{ pref.description }}</span></label>
             <div class="preference-control"><Checkbox id="{{ pref.id }}" appearance="switch" /></div>
           </div>
@@ -183,8 +454,11 @@ const preferences = [
     </section>
 
     <footer>
-      <span class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="m12 3 8 4v5c0 5-8 9-8 9s-8-4-8-9V7l8-4Z"/><path d="m8 12 3 3 5-6"/></svg>Quietly on your Mac. Always private.</span>
-      <button type="button" id="quit" class="text-button">Quit Hush</button>
+      <span class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m12 3 8 4v5c0 5-8 9-8 9s-8-4-8-9V7l8-4Z"/><path d="m8 12 3 3 5-6"/></svg>Quietly on your Mac.</span>
+      <span class="footer-right">
+        <span class="version">v{{ appVersion }}</span>
+        <button type="button" id="quit" class="text-button">Quit Hush</button>
+      </span>
     </footer>
   </main>
   <script client>

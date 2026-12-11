@@ -435,4 +435,47 @@ describe('Hush end to end (built bundle in a DOM)', () => {
     expect(findCall(h.calls, 'screenSharing', 'unwatch')).toBeDefined()
     expect(findCall(h.calls, 'app', 'quit')).toBeDefined()
   })
+
+  it('allows dismissing errors and clears them after the next successful action', async () => {
+    h.window.close()
+    h = boot({
+      'permissions:check': (permission: string) => permission === 'accessibility' ? 'denied' : 'granted',
+      'permissions:request': () => { throw { message: 'Temporary permission error.' } },
+    })
+    await h.settle()
+    h.click('grant-accessibility')
+    await h.settle()
+    expect(h.hidden('error-banner')).toBe(false)
+    expect(h.text('error')).toBe('Temporary permission error.')
+
+    h.click('dismiss-error')
+    await h.settle()
+    expect(h.hidden('error-banner')).toBe(true)
+    expect(h.text('error')).toBe('')
+  })
+
+  it('tracks installed vs missing shortcuts, copies names, and opens Shortcuts', async () => {
+    h.window.close()
+    h = boot({ 'focus:listShortcutsResult': () => ({ canList: true, shortcuts: ['Hush Focus On'] }) })
+    await h.settle()
+
+    expect(h.hidden('setup')).toBe(false)
+    expect(h.document.getElementById('shortcut-step-on').dataset.installed).toBe('true')
+    expect(h.document.getElementById('shortcut-step-off').dataset.installed).toBe('false')
+
+    h.click('copy-shortcut-off')
+    await h.settle()
+    expect(findCall(h.calls, 'clipboard', 'writeText')?.args).toEqual(['Hush Focus Off'])
+
+    h.click('open-shortcuts')
+    await h.settle()
+    expect(findCall(h.calls, 'shell', 'openExternal')?.args).toEqual(['shortcuts://'])
+  })
+
+  it('toggles Focus with Cmd+Shift+F keyboard shortcut', async () => {
+    h.window.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: 'f', metaKey: true, shiftKey: true }))
+    await h.settle()
+    expect(h.text('focus-state')).toBe('Focus is on')
+    expect(h.hidden('session-elapsed')).toBe(false)
+  })
 })
