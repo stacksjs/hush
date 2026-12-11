@@ -14,6 +14,26 @@ const preferences = [
   { id: 'pref-notify', title: 'Gentle notifications', description: 'A subtle heads-up when Focus changes.', icon: 'bell' },
   { id: 'pref-login', title: 'Launch at login', description: 'Ready whenever your Mac starts up.', icon: 'power' },
 ]
+const activationOptions = [
+  { value: 0, label: 'Instant' },
+  { value: 1000, label: '1 second' },
+  { value: 2000, label: '2 seconds' },
+  { value: 3000, label: '3 seconds' },
+  { value: 5000, label: '5 seconds' },
+]
+const deactivationOptions = [
+  { value: 0, label: 'Instant' },
+  { value: 3000, label: '3 seconds' },
+  { value: 5000, label: '5 seconds' },
+  { value: 10000, label: '10 seconds' },
+  { value: 15000, label: '15 seconds' },
+  { value: 30000, label: '30 seconds' },
+]
+const intervalOptions = [
+  { value: 1000, label: '1 second' },
+  { value: 2000, label: '2 seconds' },
+  { value: 5000, label: '5 seconds' },
+]
 </script>
 <!DOCTYPE html>
 <html lang="en">
@@ -342,6 +362,53 @@ const preferences = [
     .version { opacity: .65; font-variant-numeric: tabular-nums; }
     .text-button { border: 0; background: transparent; color: var(--accent); padding: 2px 0; font-size: 10.5px; font-weight: 550; }
     .text-button:hover { opacity: .72; }
+    .text-button[data-armed="true"] { color: var(--warning); }
+
+    .disclosure-summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 540;
+      color: var(--ink);
+      user-select: none;
+    }
+    .disclosure-summary::-webkit-details-marker { display: none; }
+    .disclosure-summary:hover { background: var(--row-hover); }
+    .disclosure-title { display: inline-flex; align-items: center; gap: 8px; }
+    .disclosure-chevron { width: 13px; height: 13px; color: var(--muted); transition: transform .16s ease; }
+    .disclosure[open] .disclosure-chevron { transform: rotate(90deg); }
+    .disclosure-body {
+      border-top: 1px solid var(--line);
+      padding: 10px 12px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+    }
+    .field-row label { color: var(--muted); flex: 1; min-width: 0; }
+    .field-select, .field-input {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--ink);
+      padding: 4px 8px;
+      font-size: 10.5px;
+    }
+    .field-select { min-width: 108px; }
+    .field-stack { display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; }
+    .field-stack label { color: var(--muted); font-size: 10px; }
+    .field-input { width: 100%; }
 
     @media (prefers-reduced-motion: no-preference) {
       button, input, .hero, .preference, .badge { transition: background-color .18s ease, border-color .18s ease, color .18s ease, opacity .15s ease; }
@@ -360,6 +427,8 @@ const preferences = [
     <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20.8 13.2A9 9 0 0 1 10.8 3a9 9 0 1 0 10 10.2Z"/></symbol>
     <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></symbol>
     <symbol id="icon-power" viewBox="0 0 24 24"><path d="M12 3v9M6 5.5a9 9 0 1 0 12 0"/></symbol>
+    <symbol id="icon-sliders" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M9 4v6M15 14v6"/></symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   </svg>
   <main id="app" tabindex="-1" data-sharing="false" data-engaged="false">
     <header class="header">
@@ -445,13 +514,60 @@ const preferences = [
     </section>
 
     <section aria-label="Your quiet time">
-      <div class="section-heading"><h2>Your quiet time</h2></div>
+      <div class="section-heading">
+        <h2>Your quiet time</h2>
+        <button type="button" id="reset-stats" class="text-button" data-armed="false" hidden>Reset</button>
+      </div>
       <div class="group stat-grid">
         <div class="stat"><p id="stat-sessions" class="stat-value">—</p><p class="stat-label">Sessions</p></div>
         <div class="stat"><p id="stat-total" class="stat-value">—</p><p class="stat-label">Quiet time</p></div>
         <div class="stat"><p id="stat-average" class="stat-value">—</p><p class="stat-label">On average</p></div>
       </div>
     </section>
+
+    <details id="advanced-settings" class="disclosure group">
+      <summary class="disclosure-summary">
+        <span class="disclosure-title">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-sliders"/></svg>
+          Timing &amp; shortcuts
+        </span>
+        <svg class="disclosure-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#icon-chevron"/></svg>
+      </summary>
+      <div class="disclosure-body">
+        <div class="field-row">
+          <label for="pref-activation-delay">Activation delay</label>
+          <select id="pref-activation-delay" class="field-select">
+            @foreach (activationOptions as opt)
+              <option value="{{ opt.value }}">{{ opt.label }}</option>
+            @endforeach
+          </select>
+        </div>
+        <div class="field-row">
+          <label for="pref-deactivation-delay">Cooldown after sharing</label>
+          <select id="pref-deactivation-delay" class="field-select">
+            @foreach (deactivationOptions as opt)
+              <option value="{{ opt.value }}">{{ opt.label }}</option>
+            @endforeach
+          </select>
+        </div>
+        <div class="field-row">
+          <label for="pref-detection-interval">Check interval</label>
+          <select id="pref-detection-interval" class="field-select">
+            @foreach (intervalOptions as opt)
+              <option value="{{ opt.value }}">{{ opt.label }}</option>
+            @endforeach
+          </select>
+        </div>
+        <div class="field-stack">
+          <label for="pref-shortcut-on">Turn Focus On shortcut</label>
+          <input id="pref-shortcut-on" class="field-input" type="text" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="field-stack">
+          <label for="pref-shortcut-off">Turn Focus Off shortcut</label>
+          <input id="pref-shortcut-off" class="field-input" type="text" autocomplete="off" spellcheck="false" />
+        </div>
+      </div>
+    </details>
 
     <footer>
       <span class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m12 3 8 4v5c0 5-8 9-8 9s-8-4-8-9V7l8-4Z"/><path d="m8 12 3 3 5-6"/></svg>Quietly on your Mac.</span>

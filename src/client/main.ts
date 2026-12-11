@@ -30,6 +30,24 @@ function setChecked(id: string, checked: boolean): void {
   if (node) node.checked = checked
 }
 
+function setSelectValue(id: string, ms: number): void {
+  const node = el<HTMLSelectElement>(id)
+  if (!node) return
+  const raw = String(ms)
+  if (![...node.options].some(opt => opt.value === raw)) {
+    const custom = document.createElement('option')
+    custom.value = raw
+    custom.textContent = ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(ms % 1000 === 0 ? 0 : 1)}s`
+    node.append(custom)
+  }
+  node.value = raw
+}
+
+function setInputValue(id: string, value: string): void {
+  const node = el<HTMLInputElement>(id)
+  if (node && document.activeElement !== node) node.value = value
+}
+
 function renderSessionElapsed(state: HushState): void {
   const pill = el('session-elapsed')
   if (!pill) return
@@ -106,10 +124,18 @@ function render(state: HushState): void {
   setChecked('pref-notify', state.prefs.showNotifications)
   setChecked('pref-login', state.prefs.launchAtLogin)
 
+  setSelectValue('pref-activation-delay', state.prefs.activationDelayMs)
+  setSelectValue('pref-deactivation-delay', state.prefs.deactivationDelayMs)
+  setSelectValue('pref-detection-interval', state.prefs.detectionIntervalMs)
+  setInputValue('pref-shortcut-on', state.prefs.focusOnShortcut)
+  setInputValue('pref-shortcut-off', state.prefs.focusOffShortcut)
+
   const liveElapsed = activeSessionSeconds(state.stats, state.engaged, Date.now())
   setText('stat-sessions', String(state.stats.sessions))
   setText('stat-total', formatDuration(state.stats.totalActiveSeconds + liveElapsed))
   setText('stat-average', formatDuration(averageSessionSeconds(state.stats)))
+  const resetButton = el('reset-stats')
+  if (resetButton) resetButton.hidden = state.stats.sessions === 0 && state.stats.totalActiveSeconds === 0
   renderSessionElapsed(state)
   syncSessionTimer(state.engaged)
 
@@ -121,6 +147,19 @@ let lastTrayIcon: string | null = null
 let lastTrayTooltip: string | null = null
 let lastTrayMenuJson: string | null = null
 let sessionTicker: ReturnType<typeof setInterval> | undefined
+let resetArmTimer: ReturnType<typeof setTimeout> | undefined
+
+function disarmResetButton(): void {
+  if (resetArmTimer) {
+    clearTimeout(resetArmTimer)
+    resetArmTimer = undefined
+  }
+  const button = el('reset-stats')
+  if (button) {
+    button.dataset.armed = 'false'
+    button.textContent = 'Reset'
+  }
+}
 
 function syncSessionTimer(engaged: boolean): void {
   if (engaged && !sessionTicker) {
@@ -187,6 +226,7 @@ async function copyShortcutName(key: 'on' | 'off'): Promise<void> {
 function quitGracefully(): void {
   contentObserver?.disconnect()
   syncSessionTimer(false)
+  disarmResetButton()
   void controller.stop().then(() => app.quit()).catch(reportError)
 }
 
@@ -197,6 +237,23 @@ function bindCheckbox(id: string, apply: (checked: boolean) => Promise<void>): v
     // The controller re-renders from its own state, so a rejected or clamped
     // change corrects the checkbox rather than leaving the UI lying.
     void apply(node.checked).then(clearError, reportError)
+  })
+}
+
+function bindNumberSelect(id: string, apply: (value: number) => Promise<void>): void {
+  const node = el<HTMLSelectElement>(id)
+  if (!node) return
+  node.addEventListener('change', () => {
+    const parsed = Number(node.value)
+    if (Number.isFinite(parsed)) void apply(parsed).then(clearError, reportError)
+  })
+}
+
+function bindTextInput(id: string, apply: (value: string) => Promise<void>): void {
+  const node = el<HTMLInputElement>(id)
+  if (!node) return
+  node.addEventListener('change', () => {
+    void apply(node.value).then(clearError, reportError)
   })
 }
 
@@ -214,6 +271,25 @@ async function boot(): Promise<void> {
   bindCheckbox('pref-keep', checked => controller.updatePreferences({ keepEnabledAfterSharing: checked }))
   bindCheckbox('pref-notify', checked => controller.updatePreferences({ showNotifications: checked }))
   bindCheckbox('pref-login', checked => controller.updatePreferences({ launchAtLogin: checked }))
+
+  bindNumberSelect('pref-activation-delay', value => controller.updatePreferences({ activationDelayMs: value }))
+  bindNumberSelect('pref-deactivation-delay', value => controller.updatePreferences({ deactivationDelayMs: value }))
+  bindNumberSelect('pref-detection-interval', value => controller.updatePreferences({ detectionIntervalMs: value }))
+  bindTextInput('pref-shortcut-on', value => controller.updatePreferences({ focusOnShortcut: value }))
+  bindTextInput('pref-shortcut-off', value => controller.updatePreferences({ focusOffShortcut: value }))
+
+  el('reset-stats')?.addEventListener('click', () => {
+    const button = el('reset-stats')
+    if (!button) return
+    if (button.dataset.armed !== 'true') {
+      button.dataset.armed = 'true'
+      button.textContent = 'Confirm reset?'
+      resetArmTimer = setTimeout(disarmResetButton, 4000)
+      return
+    }
+    disarmResetButton()
+    void controller.resetStatistics().then(clearError, reportError)
+  })
 
   el('dismiss-error')?.addEventListener('click', clearError)
 
@@ -276,6 +352,11 @@ async function boot(): Promise<void> {
       const current = controller.snapshot()
       if (current.systemFocus === true && !current.engaged) return
       void controller.toggleFocus(!current.engaged).then(clearError, reportError)
+    }
+    else if (event.metaKey && !event.shiftKey && event.key === ',') {
+      event.preventDefault()
+      const settings = el<HTMLDetailsElement>('advanced-settings')
+      if (settings) settings.toggleAttribute('open')
     }
     else if (event.metaKey && !event.shiftKey && event.key.toLowerCase() === 'q') {
       event.preventDefault()

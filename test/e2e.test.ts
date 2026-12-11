@@ -478,4 +478,50 @@ describe('Hush end to end (built bundle in a DOM)', () => {
     expect(h.text('focus-state')).toBe('Focus is on')
     expect(h.hidden('session-elapsed')).toBe(false)
   })
+
+  it('configures timing delays and custom shortcut names from the settings drawer', async () => {
+    const drawer = h.document.getElementById('advanced-settings')
+    expect(drawer.hasAttribute('open')).toBe(false)
+    h.window.dispatchEvent(new h.window.KeyboardEvent('keydown', { key: ',', metaKey: true }))
+    expect(drawer.hasAttribute('open')).toBe(true)
+
+    const cooldown = h.document.getElementById('pref-deactivation-delay')
+    cooldown.value = '10000'
+    cooldown.dispatchEvent(new h.window.Event('change', { bubbles: true }))
+    await h.settle()
+
+    const onInput = h.document.getElementById('pref-shortcut-on')
+    onInput.value = 'Quiet On'
+    onInput.dispatchEvent(new h.window.Event('change', { bubbles: true }))
+    await h.settle()
+
+    const written = [...h.files.entries()].find(([k]) => k.endsWith('preferences.json'))
+    expect(written).toBeDefined()
+    const saved = JSON.parse(written![1])
+    expect(saved.deactivationDelayMs).toBe(10000)
+    expect(saved.focusOnShortcut).toBe('Quiet On')
+  })
+
+  it('requires two-step confirmation before resetting quiet-time statistics', async () => {
+    expect(h.hidden('reset-stats')).toBe(true)
+
+    h.click('toggle-focus')
+    await h.settle()
+    h.click('toggle-focus')
+    await h.settle()
+    expect(h.text('stat-sessions')).toBe('1')
+    expect(h.hidden('reset-stats')).toBe(false)
+
+    // First click arms confirmation without clearing yet.
+    h.click('reset-stats')
+    await h.settle()
+    expect(h.text('reset-stats')).toBe('Confirm reset?')
+    expect(h.text('stat-sessions')).toBe('1')
+
+    // Second click resets statistics and hides the reset button.
+    h.click('reset-stats')
+    await h.settle()
+    expect(h.text('stat-sessions')).toBe('0')
+    expect(h.hidden('reset-stats')).toBe(true)
+  })
 })
