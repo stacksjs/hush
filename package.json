@@ -55,12 +55,12 @@
     "verify": "bun run build && bun run typecheck && bun run test:unit && bun run test:e2e && bun run test:native && bun run test:native:app"
   },
   "dependencies": {
-    "@stacksjs/stx": "^0.2.1029",
-    "@stacksjs/desktop": "^0.2.1029",
-    "@stacksjs/components": "^0.2.1029"
+    "@stacksjs/stx": "^0.2.1030",
+    "@stacksjs/desktop": "^0.2.1030",
+    "@stacksjs/components": "^0.2.1030"
   },
   "devDependencies": {
-    "@stacksjs/buddy": "^0.75.823",
+    "@stacksjs/buddy": "^0.75.829",
     "better-dx": "^0.2.47",
     "ts-pantry": "^0.11.231",
     "very-happy-dom": "^0.4.2"
